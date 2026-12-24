@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookmark Maker</title>
+<style>
+:root{--ink:#2b2523;--muted:#6d6461;--line:#d3cfcc;--bg:#e4e2e0;--card:#f8f7f6;--accent:#6b2430;--focus:#2f6f8f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:350px minmax(0,1fr);height:100vh}
+.panel{background:var(--card);border-right:1px solid var(--line);overflow-y:auto;padding:22px 22px 40px}
+h1{font:400 27px/1.1 Luminari,Cochin,Georgia,serif;color:var(--accent);margin:0 0 18px}
+h2{font-size:15px;font-weight:650;margin:0 0 10px}
+section{padding:18px 0;border-top:1px solid var(--line)}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+input[type=text],textarea,select,input[type=number]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #aaa29e;border-radius:6px;padding:8px 10px}
+textarea{resize:vertical;min-height:64px;display:block}
+input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0;height:22px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button,.file{font:inherit;font-weight:550;cursor:pointer;border-radius:6px;border:1px solid #aaa29e;background:#fff;color:var(--ink);padding:9px 14px;min-height:40px}
+button:hover,.file:hover{border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.primary:hover{background:#551a25}
+.wide{width:100%;display:block;text-align:center;margin:0}
+.file{position:relative;color:var(--ink);font-size:15px}
+.file.primary{color:#fff}
+.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:0}
+:focus-visible,.file:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.themes button{padding:0;min-height:0;overflow:hidden;border-width:2px;font-size:0;line-height:0}
+.themes canvas{width:100%;display:block}
+.themes button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin:14px 0 4px}
+.check input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+input[type=color]{width:100%;height:40px;border:1px solid #aaa29e;border-radius:6px;padding:3px;background:#fff}
+.main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+.stage{position:relative;display:flex;align-items:center;justify-content:center;padding:24px;min-height:0}
+#view{height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 12px #0004);touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+.stage.drop{outline:4px dashed var(--accent);outline-offset:-14px}
+.tray{border-top:1px solid var(--line);background:var(--card);padding:12px 18px;min-width:0}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar h2{margin:0 auto 0 0}
+.set{display:flex;gap:10px;overflow-x:auto;padding:12px 4px 4px;min-height:140px}
+.set button{flex:none;padding:0;min-height:0;height:120px;border:0;background:none;border-radius:2px;line-height:0}
+.set canvas{height:120px;display:block}
+.set button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;display:flex;gap:14px;align-items:center;max-width:90vw;z-index:9}
+#toast button{background:none;border:0;color:#fff;text-decoration:underline;padding:0;min-height:0}
+@media(max-width:800px){
+ .app{display:flex;flex-direction:column;height:auto}
+ .main{display:contents}
+ .stage{order:0;height:56vh;padding:14px}
+ .panel{order:1;border:0;overflow:visible}
+ .tray{order:2}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="panel">
+  <h1>Bookmark Maker</h1>
+
+  <section>
+    <h2>Icon</h2>
+    <div class="file primary wide"><span id="pickText">Choose icon image</span><input type="file" id="pick" accept="image/*" aria-label="Choose icon image"></div>
+    <div id="imgTools" hidden>
+      <p class="hint">Drag the picture on the bookmark to move it. Scroll over it to zoom.</p>
+      <label for="zoom">Zoom</label><input type="range" id="zoom" min="0.4" max="4" step="0.01">
+      <div class="row">
+        <div><label for="x">Left / right</label><input type="range" id="x" min="-1" max="1" step="0.005"></div>
+        <div><label for="y">Up / down</label><input type="range" id="y" min="-1" max="1" step="0.005"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="cut">Remove plain background</label>
+      <div id="cutTools" hidden>
+        <p class="hint">Works when the background is one plain color. For marble, gold leaf or scenery, leave this off or use a transparent PNG.</p>
+        <label for="tol">How much to remove</label><input type="range" id="tol" min="8" max="160" step="2">
+      </div>
+      <div id="haloTools" hidden>
+        <label class="check"><input type="checkbox" id="halo">Gold halo</label>
+        <div class="row">
+          <div><label for="haloSize">Halo size</label><input type="range" id="haloSize" min="0.2" max="0.7" step="0.005"></div>
+          <div><label for="haloY">Halo height</label><input type="range" id="haloY" min="0.1" max="1.4" step="0.005"></div>
+        </div>
+        <label for="haloX">Halo left / right</label><input type="range" id="haloX" min="0" max="1" step="0.005">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Words under the icon</h2>
+    <label for="name" style="margin-top:0">Saint's name</label>
+    <textarea id="name" rows="2" placeholder="St. Tikhon of Moscow"></textarea>
+    <label for="saying">Saying</label>
+    <textarea id="saying" rows="4" placeholder="Optional. A quote, prayer or verse"></textarea>
+    <p class="hint">Press Return to choose where a line breaks. Long text shrinks to fit.</p>
+    <div class="row">
+      <div><label for="nameSize">Name size</label><input type="range" id="nameSize" min="0.05" max="0.24" step="0.002"></div>
+      <div><label for="saySize">Saying size</label><input type="range" id="saySize" min="0.04" max="0.16" step="0.002"></div>
+    </div>
+    <div class="row">
+      <div><label for="font">Name font</label><select id="font"></select></div>
+      <div><label for="sayFont">Saying font</label><select id="sayFont"></select></div>
+    </div>
+    <div class="row">
+      <div><label for="align">Alignment</label><select id="align"><option value="center">Centered</option><option value="left">Left</option></select></div>
+      <div><label for="fontPick">Your own font</label><div class="file wide">Add font<input type="file" id="fontPick" accept=".ttf,.otf,.woff,.woff2" aria-label="Add a font file"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Style</h2>
+    <div class="themes" id="themes"></div>
+    <div class="row">
+      <div><label for="textColor">Text color</label><input type="color" id="textColor"></div>
+      <div><label for="curve">Edge under icon</label><select id="curve"><option value="sweep">Sweep</option><option value="arch">Bowl</option><option value="straight">Straight</option></select></div>
+    </div>
+    <label for="panel">Space for words</label><input type="range" id="panel" min="0.15" max="0.6" step="0.005">
+    <label for="size">Bookmark size (whole set)</label>
+    <select id="size"><option value="2x6">2 × 6 in</option><option value="2x7">2 × 7 in</option><option value="1.5x6">1.5 × 6 in</option><option value="2.5x7">2.5 × 7 in</option></select>
+  </section>
+
+  <section>
+    <h2>Download</h2>
+    <button class="primary wide" id="png">Download this bookmark (PNG)</button>
+    <div class="row" style="margin-top:8px">
+      <div><label for="what">Print sheet</label><select id="what"><option value="set">Whole set</option><option value="one">This one, full page</option></select></div>
+      <div><label for="paper">Paper</label><select id="paper"><option value="letter">US Letter</option><option value="a4">A4</option></select></div>
+    </div>
+    <label for="copies">Copies of each in the set</label><input type="number" id="copies" min="1" max="100" value="1">
+    <button class="wide" id="pdf" style="margin-top:12px">Download print sheet (PDF)</button>
+    <p class="hint">Print at 100% or “Actual size”. Cut along the corner marks.</p>
+  </section>
+</div>
+
+<div class="main">
+  <div class="stage" id="stage"><canvas id="view" role="img" aria-label="Bookmark preview"></canvas></div>
+  <div class="tray">
+    <div class="bar"><h2 id="setTitle">Your set</h2>
+      <button id="del">Delete</button><button id="dup">Duplicate</button><button id="new">New bookmark</button></div>
+    <div class="set" id="set"></div>
+  </div>
+</div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+
+/* ---------- Themes. Add your own here. ---------- */
+const THEMES={
+  marble:   {label:'Grey marble',     kind:'marble',a:[176,177,186],b:[226,225,230],vein:[214,196,168],panelA:[222,216,205],panelB:[238,233,224],text:'#5a2a2e',edge:'#ffffff'},
+  parchment:{label:'Gold parchment',  kind:'cloud', a:[186,142,72], b:[247,226,168],panelA:[226,197,150],panelB:[246,228,194],text:'#8f1717',edge:'#fff3d2'},
+  blue:     {label:'Gold and blue',   kind:'cloud', a:[158,120,62], b:[250,205,92], panelA:[42,62,80],  panelB:[92,122,142], text:'#ffffff',edge:'#d8a94a'},
+  burgundy: {label:'Burgundy',        kind:'cloud', a:[190,146,70], b:[246,220,150],panelA:[72,16,28],  panelB:[116,34,46],  text:'#f7e3b0',edge:'#e0b659'},
+  green:    {label:'Green',           kind:'marble',a:[190,186,168],b:[236,232,216],vein:[196,164,96],panelA:[24,56,46],  panelB:[52,92,76],   text:'#f6ecd0',edge:'#d9b45c'}
+};
+const FONTS=['Luminari','Apple Chancery','Papyrus','Cochin','Hoefler Text','Baskerville','Palatino','Georgia','Kefa',
+  'Ethiopia Jiret','Ethiopic WashRa Bold','Ethiopic WashRa SemiBold','Ethiopic Wookianos','Ethiopic Fantuwua','Ethiopic Yigezu Bisrat Goffer','Ethiopic Hiwua','Times New Roman'];
+const DEFAULTS={name:'',saying:'',theme:'marble',textColor:THEMES.marble.text,font:'Luminari',sayFont:'Cochin',nameSize:.13,saySize:.082,
+  align:'center',curve:'sweep',panel:.33,blob:null,zoom:1,x:0,y:0,cut:false,tol:28,clear:false,halo:true,haloSize:.42,haloY:.62,haloX:.5};
+
+/* ---------- Storage (stays in this browser) ---------- */
+let db=null;
+const openDB=()=>new Promise(res=>{try{
+  const r=indexedDB.open('bookmark-maker',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('items',{keyPath:'id'});r.result.createObjectStore('meta')};
+  r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);
+}catch{res(null)}});
+const dbAll=(s,keys)=>new Promise(res=>{if(!db)return res([]);const r=db.transaction(s).objectStore(s)[keys?'getAllKeys':'getAll']();r.onsuccess=()=>res(r.result);r.onerror=()=>res([])});
+function dbWrite(store,fn){ if(!db)return; try{const t=db.transaction(store,'readwrite');fn(t.objectStore(store));t.onabort=()=>toast('Could not save. This browser may be out of storage.')}catch(e){toast('Could not save: '+e.message)} }
+
+let items=[],cur=null,size='2x6',fonts=[],dirty=new Set(),saveT;
+const dims=()=>size.split('x').map(Number);
+function save(it){dirty.add(it);clearTimeout(saveT);saveT=setTimeout(flush,250)}
+function flush(){for(const it of dirty)if(items.includes(it))dbWrite('items',s=>s.put(it));dirty.clear()}
+addEventListener('visibilitychange',()=>document.hidden&&flush());
+addEventListener('pagehide',flush);
+
+/* ---------- Textures ---------- */
+function noise(seed){
+  const p=new Float32Array(65536);let s=seed;for(let i=0;i<65536;i++){s=(s*1664525+1013904223)>>>0;p[i]=s/4294967296}
+  const at=(x,y)=>p[((y&255)<<8)|(x&255)];
+  const n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);
+    const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v};
+  return(x,y,o)=>{let r=0,a=.5,t=0;for(let k=0;k<o;k++){r+=a*n(x+k*17.3,y+k*9.1);t+=a;a*=.5;x*=2.03;y*=2.03}return r/t};
+}
+const texCache={};
+function texture(key,kind,a,b,vein,seed){
+  if(texCache[key])return texCache[key];
+  const w=600,h=kind==='panel'?1200:2100,c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d'),im=g.createImageData(w,h),d=im.data,f=noise(seed);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+    const u=x/150,v=y/150,q=f(u,v,3);
+    let t=f(u+q*3,v+q*2.4,5),k=0;
+    t=Math.min(1,Math.max(0,(t-.28)*2.2));
+    if(kind==='marble'){const r=Math.abs(f(u*.8+q*2+40,v*.8+q*2,4)-.5);k=Math.max(0,1-r*55)*.8*f(u*2,v*2+80,2)}
+    if(kind==='panel')t=t*.6+.35;
+    const gr=(f(x/1.7,y/1.7+300,1)-.5)*9;
+    for(let m=0;m<3;m++){let z=a[m]+(b[m]-a[m])*t;if(k)z+=(vein[m]-z)*k;d[i+m]=z+gr}
+    d[i+3]=255;
+  }
+  g.putImageData(im,0,0);return texCache[key]=c;
+}
+const bgTex=t=>texture(t,THEMES[t].kind,THEMES[t].a,THEMES[t].b,THEMES[t].vein,t.length*977+5);
+const panelTex=t=>texture(t+'P','panel',THEMES[t].panelA,THEMES[t].panelB,null,t.length*331+9);
+const goldTex=()=>texture('gold','cloud',[196,142,44],[252,218,118],null,4242);
+
+/* ---------- Images ---------- */
+const pics=new WeakMap();
+function loadPic(blob){
+  if(!blob)return Promise.resolve(null);
+  if(pics.has(blob))return Promise.resolve(pics.get(blob));
+  return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(blob);
+    im.onload=()=>{const p={im,w:im.naturalWidth,h:im.naturalHeight,cut:{}};pics.set(blob,p);res(p)};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('That file could not be opened as a picture. Try a JPG, PNG or WebP.'))};
+    im.src=u});
+}
+function toCanvas(p,max){const k=Math.min(1,max/Math.max(p.w,p.h)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(p.w*k));c.height=Math.max(1,Math.round(p.h*k));c.getContext('2d',{willReadFrequently:true}).drawImage(p.im,0,0,c.width,c.height);return c}
+function hasClear(p){const c=toCanvas(p,200),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]<20)n++;return n>d.length/4*.03}
+/* Clears colour that connects to the top and side edges and resembles the edge colour there. */
+function cutout(p,tol){
+  if(p.cut.tol===tol)return p.cut;
+  const c=toCanvas(p,1800),g=c.getContext('2d'),w=c.width,h=c.height,im=g.getImageData(0,0,w,h),d=im.data;
+  const ref=new Int32Array(w*h).fill(-1),q=new Int32Array(w*h);let n=0;
+  const seeds=[];const r=Math.max(2,w>>5);
+  for(const [sx,sy] of [[0,0],[w-r,0],[0,h>>2],[w-r,h>>2]]){let s=[0,0,0],m=0;for(let y=sy;y<Math.min(h,sy+r);y++)for(let x=Math.max(0,sx);x<Math.min(w,sx+r);x++){const i=(y*w+x)*4;s[0]+=d[i];s[1]+=d[i+1];s[2]+=d[i+2];m++}seeds.push(s.map(v=>v/m))}
+  const near=(i,s)=>Math.hypot(d[i*4]-s[0],d[i*4+1]-s[1],d[i*4+2]-s[2])<tol;
+  const push=(i,k)=>{if(ref[i]<0&&near(i,seeds[k])){ref[i]=k;q[n++]=i}};
+  for(let x=0;x<w;x++)push(x,x<w/2?0:1);
+  for(let y=0;y<h*.5;y++){const k=y<h/8?0:2;push(y*w,k);push(y*w+w-1,k+1)}
+  for(let a=0;a<n;a++){const i=q[a],x=i%w,k=ref[i];if(x)push(i-1,k);if(x<w-1)push(i+1,k);if(i>=w)push(i-w,k);if(i<w*(h-1))push(i+w,k)}
+  for(let i=0;i<w*h;i++){
+    if(ref[i]>=0){d[i*4+3]=0;continue}
+    const x=i%w;let e=0;if(x&&ref[i-1]>=0)e++;if(x<w-1&&ref[i+1]>=0)e++;if(i>=w&&ref[i-w]>=0)e++;if(i<w*(h-1)&&ref[i+w]>=0)e++;
+    if(e)d[i*4+3]=Math.round(d[i*4+3]*(1-e*.25));
+  }
+  g.putImageData(im,0,0);
+  return p.cut={tol,im:c,w,h};
+}
+const isCut=it=>it.cut||it.clear;
+
+/* ---------- Drawing ---------- */
+function place(it,p,W,A){
+  const s=(isCut(it)?W*1.04/p.w:Math.max(W/p.w,A/p.h))*it.zoom,w=p.w*s,h=p.h*s;
+  return{w,h,x:(W-w)/2+it.x*W,y:(isCut(it)?Math.max(A-h,A*.07):(A-h)/2)+it.y*W};
+}
+function edges(it,W,H){const S=H*(1-it.panel),d=it.curve==='straight'?0:W*.06;return{S,d,low:S+d}}
+function edgePath(g,it,W,e){
+  g.moveTo(-9,e.S-e.d);g.lineTo(0,e.S-e.d);
+  if(it.curve==='sweep')g.quadraticCurveTo(W*.45,e.S+e.d,W,e.S+e.d);
+  else if(it.curve==='arch')g.quadraticCurveTo(W/2,e.S+e.d*3,W,e.S-e.d);
+  g.lineTo(W+9,it.curve==='sweep'?e.S+e.d:e.S-e.d);
+}
+function wrap(g,text,max){
+  const out=[];
+  for(const para of text.trim().split('\n')){let line='';
+    for(const w of para.split(/\s+/)){const t=line?line+' '+w:w;if(line&&g.measureText(t).width>max){out.push(line);line=w}else line=t}
+    out.push(line)}
+  return out;
+}
+function drawText(g,it,W,H,e,ghost){
+  const empty=!it.name.trim()&&!it.saying.trim();
+  if(empty&&!ghost)return;
+  const name=empty?"Saint's name":it.name.trim(),say=empty?'and the saying you want':it.saying.trim();
+  const mx=W*.075,max=W-mx*2,top=e.low+W*.05,bottom=H-W*.09,room=bottom-top;
+  const ff=f=>`"${f}","Kefa","Noto Serif Ethiopic",Georgia,serif`;
+  let k=1,blocks,total;
+  for(;k>.15;k*=.96){
+    blocks=[];total=0;let widest=0;
+    for(const [txt,sz,f] of [[name,it.nameSize,it.font],[say,it.saySize,it.sayFont]]){
+      if(!txt)continue;const px=sz*W*k;g.font=`${px}px ${ff(f)}`;
+      const lines=wrap(g,txt,max);for(const l of lines)widest=Math.max(widest,g.measureText(l).width);
+      if(blocks.length)total+=px*.55;
+      blocks.push({lines,px,lh:px*1.22,font:g.font});total+=lines.length*px*1.22;
+    }
+    if(total<=room&&widest<=max+.5)break;
+  }
+  g.fillStyle=it.textColor;g.globalAlpha=empty?.45:1;g.textAlign=it.align;g.textBaseline='alphabetic';
+  let y=top+Math.max(0,(room-total)/2);const x=it.align==='center'?W/2:mx;
+  blocks.forEach((b,i)=>{if(i)y+=b.px*.55;g.font=b.font;for(const l of b.lines){g.fillText(l,x,y+b.px*.92);y+=b.lh}});
+  g.globalAlpha=1;
+}
+async function render(it,W,canvas,ghost){
+  const pic=await loadPic(it.blob).catch(()=>null);
+  const [iw,ih]=dims(),H=Math.round(W*ih/iw),c=canvas||document.createElement('canvas');
+  c.width=W;c.height=H;const g=c.getContext('2d'),t=THEMES[it.theme],e=edges(it,W,H);
+  g.imageSmoothingQuality='high';
+  const cover=(tx)=>{const s=Math.max(W/tx.width,H/tx.height);g.drawImage(tx,0,0,tx.width*s,tx.height*s)};
+  cover(bgTex(it.theme));
+  if((!pic&&ghost)||(pic&&isCut(it)&&it.halo)){
+    const r=it.haloSize*W,cx=it.haloX*W,cy=it.haloY*W;
+    g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.drawImage(goldTex(),0,0,600,600,cx-r,cy-r,r*2,r*2);g.restore();
+    g.beginPath();g.arc(cx,cy,r,0,7);g.lineWidth=W*.011;g.strokeStyle='#f6dc7c';g.stroke();
+    g.beginPath();g.arc(cx,cy,r+W*.006,0,7);g.lineWidth=W*.003;g.strokeStyle='#a97a24';g.stroke();
+  }
+  if(pic){const p=it.cut?cutout(pic,it.tol):pic,q=place(it,p,W,e.low);g.drawImage(p.im,q.x,q.y,q.w,q.h)}
+  else if(ghost){g.fillStyle='#4a3412';g.textAlign='center';g.font=`${W*.07}px system-ui,sans-serif`;g.fillText('Drop an icon',W/2,W*.61);g.fillText('image here',W/2,W*.70)}
+  /* lower panel */
+  g.save();g.beginPath();edgePath(g,it,W,e);g.lineTo(W+9,H+9);g.lineTo(-9,H+9);g.closePath();g.clip();
+  const pt=panelTex(it.theme),ph=H-e.S+e.d,s=Math.max(W/pt.width,ph/pt.height);g.drawImage(pt,0,e.S-e.d,pt.width*s,pt.height*s);g.restore();
+  g.save();g.beginPath();edgePath(g,it,W,e);g.strokeStyle=t.edge;g.lineWidth=W*.011;g.shadowColor=t.edge;g.shadowBlur=W*.025;g.stroke();g.restore();
+  drawText(g,it,W,H,e,ghost);
+  return c;
+}
+
+/* ---------- Editor ---------- */
+let busy=false,again=false;
+async function paint(){
+  if(busy){again=true;return}
+  busy=true;
+  try{do{again=false;const it=cur,off=await render(it,700,null,true);
+    if(it===cur){const v=$('view');v.width=off.width;v.height=off.height;v.getContext('2d').drawImage(off,0,0)}
+    await new Promise(requestAnimationFrame)}while(again)}
+  finally{busy=false}
+  clearTimeout(paint.t);paint.t=setTimeout(()=>thumb(cur),200);
+}
+async function thumb(it){const b=document.querySelector(`[data-id="${it.id}"]`);if(!b)return;const c=await render(it,120,null,true);b.replaceChildren(c);b.setAttribute('aria-label',it.name.trim()||'Untitled bookmark')}
+const LIVE=['zoom','x','y','tol','haloSize','haloY','haloX','nameSize','saySize','panel'],TEXT=['name','saying','textColor','font','sayFont','align','curve'],CHECK=['cut','halo'];
+function sync(){
+  for(const k of [...LIVE,...TEXT])if($(k)!==document.activeElement||$(k).value!==String(cur[k]))$(k).value=cur[k];
+  for(const k of CHECK)$(k).checked=cur[k];
+  $('imgTools').hidden=!cur.blob;$('cutTools').hidden=!cur.cut;$('haloTools').hidden=!isCut(cur);
+  $('pickText').textContent=cur.blob?'Change icon image':'Choose icon image';
+  document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===cur.theme));
+  document.querySelectorAll('#set button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===cur.id));
+  $('setTitle').textContent=`Your set (${items.length})`;
+}
+function clamp(){
+  const p=cur.blob&&pics.get(cur.blob);if(!p)return;
+  cur.zoom=Math.min(4,Math.max(isCut(cur)?.4:1,cur.zoom));
+  if(isCut(cur)){cur.x=Math.min(1,Math.max(-1,cur.x));cur.y=Math.min(1,Math.max(-1,cur.y));return}
+  const [w,h]=dims(),A=edges(cur,1,h/w).low,q=place({...cur,x:0,y:0},p,1,A),mx=Math.max(0,(q.w-1)/2),my=Math.max(0,(q.h-A)/2);
+  cur.x=Math.min(mx,Math.max(-mx,cur.x));cur.y=Math.min(my,Math.max(-my,cur.y));
+}
+function changed(){clamp();sync();paint();save(cur)}
+for(const k of LIVE)$(k).addEventListener('input',()=>{cur[k]=+$(k).value;changed()});
+for(const k of TEXT)$(k).addEventListener('input',()=>{cur[k]=$(k).value;changed()});
+for(const k of CHECK)$(k).addEventListener('change',()=>{cur[k]=$(k).checked;if(k==='cut')cur.zoom=1,cur.x=cur.y=0;changed()});
+
+async function setImage(f){
+  if(!f)return;const it=cur;
+  try{const p=await loadPic(f);it.blob=f;it.clear=hasClear(p);it.cut=false;it.zoom=1;it.x=it.y=0;
+    if(it===cur)changed();else save(it)}
+  catch(e){toast(e.message)}
+}
+$('pick').addEventListener('change',e=>{setImage(e.target.files[0]);e.target.value=''});
+const st=$('stage');
+addEventListener('dragover',e=>{e.preventDefault();st.classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)st.classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();st.classList.remove('drop');setImage(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f)setImage(f)});
+
+const v=$('view');let drag=null;
+/* object-fit can letterbox the canvas, so derive its true on-screen width */
+const shownW=()=>{const r=v.getBoundingClientRect();return Math.min(r.width,r.height*v.width/v.height)};
+v.addEventListener('pointerdown',e=>{if(!cur.blob)return;drag={x:e.clientX,y:e.clientY,ox:cur.x,oy:cur.y};v.setPointerCapture(e.pointerId)});
+v.addEventListener('pointermove',e=>{if(!drag)return;const w=shownW();cur.x=drag.ox+(e.clientX-drag.x)/w;cur.y=drag.oy+(e.clientY-drag.y)/w;changed()});
+for(const t of ['pointerup','pointercancel'])v.addEventListener(t,()=>drag=null);
+v.addEventListener('click',()=>{if(!cur.blob)$('pick').click()});
+v.addEventListener('wheel',e=>{if(!cur.blob)return;e.preventDefault();cur.zoom*=Math.exp(-e.deltaY*.0007);changed()},{passive:false});
+
+function buildThemes(){for(const [k,t] of Object.entries(THEMES)){
+  const b=document.createElement('button'),c=document.createElement('canvas');b.dataset.t=k;b.title=t.label;b.setAttribute('aria-label',t.label);
+  c.width=60;c.height=84;const g=c.getContext('2d');g.drawImage(bgTex(k),0,0,400,560,0,0,60,84);g.drawImage(panelTex(k),0,0,400,240,0,54,60,30);g.fillStyle=t.edge;g.fillRect(0,53,60,2);
+  g.fillStyle=t.text;g.fillRect(14,64,32,3);g.fillRect(19,72,22,2);b.append(c);
+  b.onclick=()=>{cur.theme=k;cur.textColor=t.text;changed()};$('themes').append(b)}}
+
+/* ---------- Set ---------- */
+function make(from){const it={...DEFAULTS,...from,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now()};if(!fonts.includes(it.font))it.font=fonts[0];if(!fonts.includes(it.sayFont))it.sayFont=fonts[0];return it}
+async function drawSet(){
+  $('set').replaceChildren(...items.map(it=>{const b=document.createElement('button');b.dataset.id=it.id;b.onclick=()=>choose(it);return b}));
+  sync();for(const it of [...items])await thumb(it);
+}
+async function choose(it){cur=it;await loadPic(it.blob).catch(()=>{});if(cur!==it)return;sync();paint();const b=document.querySelector(`[data-id="${it.id}"]`),r=$('set');if(b)r.scrollLeft=b.offsetLeft-r.offsetLeft-r.clientWidth/2+b.offsetWidth/2}
+function add(it,i=items.length){items.splice(i,0,it);cur=it;save(it);drawSet();choose(it)}
+$('new').onclick=()=>{const s={};for(const k of ['theme','textColor','font','sayFont','nameSize','saySize','align','curve','panel'])s[k]=cur[k];add(make(s));$('name').focus()};
+$('dup').onclick=()=>{const c=make(cur),i=items.indexOf(cur)+1;/* keep order after reload */const nx=items[i];c.at=nx?(cur.at+nx.at)/2:Date.now();add(c,i)};
+$('del').onclick=()=>{const it=cur,i=items.indexOf(it);items.splice(i,1);dbWrite('items',s=>s.delete(it.id));
+  let blank=null;if(!items.length){blank=make();items.push(blank);save(blank)}
+  drawSet();choose(items[Math.min(i,items.length-1)]);
+  toast('Bookmark deleted.','Undo',()=>{const j=items.indexOf(blank);if(j>=0&&!blank.blob&&!blank.name&&!blank.saying){items.splice(j,1);dbWrite('items',s=>s.delete(blank.id))}add(it,Math.min(i,items.length))})};
+$('size').onchange=()=>{size=$('size').value;dbWrite('meta',s=>s.put(size,'size'));clamp();paint();drawSet()};
+
+let toastT;
+function toast(msg,act,fn){const t=$('toast');t.replaceChildren(msg);if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,7000)}
+
+/* ---------- Fonts ---------- */
+function installed(f){const g=document.createElement('canvas').getContext('2d');
+  return['abcGQRst&','ሀለሐመሠረ'].some(s=>['monospace','serif'].every(b=>{g.font='60px '+b;const w=g.measureText(s).width;g.font=`60px "${f}",${b}`;return Math.abs(g.measureText(s).width-w)>.5}))}
+function listFonts(){for(const id of ['font','sayFont']){$(id).replaceChildren(...fonts.map(f=>{const o=new Option(f,f);o.style.fontFamily=`"${f}"`;return o}))}}
+async function addFont(name,buf){const f=new FontFace(name,buf);await f.load();document.fonts.add(f);if(!fonts.includes(name))fonts.unshift(name)}
+$('fontPick').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const name=f.name.replace(/\.\w+$/,'').replace(/["\\,]/g,'');
+  try{const buf=await f.arrayBuffer();await addFont(name,buf);dbWrite('meta',s=>s.put(buf,'font:'+name));listFonts();cur.font=name;changed();toast(`Added ${name}. It is now the name font.`)}
+  catch{toast('That font file could not be opened. Try a TTF or OTF.')}});
+
+/* ---------- Export ---------- */
+const enc=new TextEncoder();
+function give(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const toBlob=(c,t,q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('Image was too large to export.')),t,q));
+const slug=s=>s.trim().replace(/[\s.]+/g,'-').replace(/[\\/:*?"<>|]/g,'').replace(/^-+|-+$/g,'').slice(0,60)||'bookmark';
+const filled=it=>it.blob||it.name.trim()||it.saying.trim();
+/* Records the print resolution so the PNG opens at its real size in inches. */
+async function withDPI(blob,dpi){
+  const b=new Uint8Array(await blob.arrayBuffer()),ch=new Uint8Array(21),dv=new DataView(ch.buffer),ppm=Math.round(dpi/.0254);
+  dv.setUint32(0,9);ch.set(enc.encode('pHYs'),4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);ch[16]=1;
+  let c=~0;for(let i=4;i<17;i++){c^=ch[i];for(let k=0;k<8;k++)c=c&1?(c>>>1)^0xEDB88320:c>>>1}dv.setUint32(17,~c>>>0);
+  return new Blob([b.subarray(0,33),ch,b.subarray(33)],{type:'image/png'});
+}
+async function makePNG(it){const [w]=dims(),dpi=600;return withDPI(await toBlob(await render(it,Math.round(w*dpi)),'image/png'),dpi)}
+function sheet(paper){
+  const P=paper==='a4'?[8.268,11.693]:[8.5,11],[w,h]=dims(),m=.25,gap=.12;let best=null;
+  for(const [pw,ph] of [P,[P[1],P[0]]]){const nx=Math.floor((pw-2*m+gap)/(w+gap)+1e-6),ny=Math.floor((ph-2*m+gap)/(h+gap)+1e-6);if(!best||nx*ny>best.nx*best.ny)best={pw,ph,nx,ny}}
+  const gx=(best.pw-(best.nx*w+(best.nx-1)*gap))/2,gy=(best.ph-(best.ny*h+(best.ny-1)*gap))/2;
+  best.slots=[];for(let r=0;r<best.ny;r++)for(let c=0;c<best.nx;c++)best.slots.push([gx+c*(w+gap),gy+r*(h+gap)]);
+  return best;
+}
+async function makePDF(list,paper){
+  const S=sheet(paper),[w,h]=dims(),uniq=[...new Set(list)],parts=[],off=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,body)=>{off[n]=len;put(n+' 0 obj\n');body();put('\nendobj\n')};
+  const nPages=Math.ceil(list.length/S.slots.length),img0=3,pg0=img0+uniq.length,f=n=>(n*72).toFixed(3);
+  put('%PDF-1.4\n');
+  obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2,()=>put(`<</Type/Pages/Count ${nPages}/Kids[${Array.from({length:nPages},(_,i)=>pg0+i*2+' 0 R').join(' ')}]>>`));
+  for(let i=0;i<uniq.length;i++){
+    const c=await render(uniq[i],Math.round(w*450)),j=new Uint8Array(await(await toBlob(c,'image/jpeg',.94)).arrayBuffer());
+    obj(img0+i,()=>{put(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`);put(j);put('\nendstream')});
+  }
+  for(let p=0;p<nPages;p++){
+    const on=list.slice(p*S.slots.length,(p+1)*S.slots.length);let s='0.35 w 0.3 G\n';
+    on.forEach((it,i)=>{const [x,y0]=S.slots[i],y=S.ph-y0-h;
+      s+=`q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(y)} cm /I${uniq.indexOf(it)} Do Q\n`;
+      for(const [cx,sx] of [[x,-1],[x+w,1]])for(const [cy,sy] of [[y,-1],[y+h,1]])
+        s+=`${f(cx+sx*.02)} ${f(cy)} m ${f(cx+sx*.055)} ${f(cy)} l S ${f(cx)} ${f(cy+sy*.02)} m ${f(cx)} ${f(cy+sy*.12)} l S\n`});
+    const res=[...new Set(on)].map(it=>{const k=uniq.indexOf(it);return`/I${k} ${img0+k} 0 R`}).join(' ');
+    obj(pg0+p*2,()=>put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${f(S.pw)} ${f(S.ph)}]/Resources<</XObject<<${res}>>>>/Contents ${pg0+p*2+1} 0 R>>`));
+    obj(pg0+p*2+1,()=>put(`<</Length ${s.length}>>stream\n${s}\nendstream`));
+  }
+  const n=pg0+nPages*2,x=len;
+  put(`xref\n0 ${n}\n0000000000 65535 f \n`);for(let i=1;i<n;i++)put(String(off[i]).padStart(10,'0')+' 00000 n \n');
+  put(`trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function run(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='Preparing…';await new Promise(r=>setTimeout(r,30));try{await fn()}catch(e){toast('Download failed: '+e.message)}btn.textContent=t;btn.disabled=false}
+$('png').onclick=()=>run($('png'),async()=>{if(!filled(cur))return toast('Add an icon or some words first.');give(await makePNG(cur),slug(cur.name)+'.png')});
+$('pdf').onclick=()=>run($('pdf'),async()=>{
+  const paper=$('paper').value,n=Math.min(100,Math.max(1,Math.floor(+$('copies').value)||1));let list;
+  if($('what').value==='one')list=filled(cur)?Array(sheet(paper).slots.length).fill(cur):[];
+  else list=items.filter(filled).flatMap(it=>Array(n).fill(it));
+  if(!list.length)return toast('Add an icon or some words first.');
+  give(await makePDF(list,paper),($('what').value==='one'?slug(cur.name):'bookmark-set')+'-print.pdf')});
+$('what').onchange=()=>$('copies').disabled=$('what').value==='one';
+
+/* ---------- Start ---------- */
+(async()=>{
+  db=await openDB();
+  fonts=FONTS.filter(installed);if(!fonts.length)fonts=['Georgia'];
+  const keys=await dbAll('meta',true),vals=await dbAll('meta');
+  for(let i=0;i<keys.length;i++){if(keys[i]==='size')size=vals[i];else if(keys[i].startsWith('font:'))await addFont(keys[i].slice(5),vals[i]).catch(()=>{})}
+  $('size').value=size;listFonts();buildThemes();
+  items=(await dbAll('items')).map(i=>({...DEFAULTS,...i})).sort((a,b)=>a.at-b.at);
+  if(!items.length)items=[make()];
+  cur=items[0];drawSet();choose(cur);
+  if(!db)toast('This browser is not saving your set. Download your bookmarks before closing.');
+})();
+</script>
+</body>
+</html>
