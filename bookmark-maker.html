@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bookmark Maker</title>
+<title>Orthodox Print Maker</title>
 <style>
 :root{--ink:#2b2523;--muted:#6d6461;--line:#d3cfcc;--bg:#e4e2e0;--card:#f8f7f6;--accent:#6b2430;--focus:#2f6f8f}
 *{box-sizing:border-box}
@@ -39,7 +39,12 @@ button:disabled{opacity:.5;cursor:default}
 input[type=color]{width:100%;height:40px;border:1px solid #aaa29e;border-radius:6px;padding:3px;background:#fff}
 .main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
 .stage{position:relative;display:flex;align-items:center;justify-content:center;padding:24px;min-height:0}
-#view{height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 12px #0004);touch-action:none;cursor:grab}
+.stage{gap:28px}
+#view,#back{height:100%;max-width:100%;min-width:0;object-fit:contain;filter:drop-shadow(0 6px 12px #0004);}
+#view{touch-action:none;cursor:grab}
+#back{cursor:text}
+.stage.sticker #view{max-height:480px}
+.stage.two canvas{max-width:calc(50% - 14px);max-height:560px}
 #view:active{cursor:grabbing}
 .stage.drop{outline:4px dashed var(--accent);outline-offset:-14px}
 .tray{border-top:1px solid var(--line);background:var(--card);padding:12px 18px;min-width:0}
@@ -63,13 +68,15 @@ input[type=color]{width:100%;height:40px;border:1px solid #aaa29e;border-radius:
 <body>
 <div class="app">
 <div class="panel">
-  <h1>Bookmark Maker</h1>
+  <h1>Orthodox Print Maker</h1>
+  <label for="kind">What are you making?</label>
+  <select id="kind" style="margin-bottom:18px"><option value="bookmark">Bookmark</option><option value="card">Prayer card, two sides</option><option value="sticker">Icon sticker</option></select>
 
   <section>
     <h2>Icon</h2>
     <div class="file primary wide"><span id="pickText">Choose icon image</span><input type="file" id="pick" accept="image/*" aria-label="Choose icon image"></div>
     <div id="imgTools" hidden>
-      <p class="hint">Drag the picture on the bookmark to move it. Scroll over it to zoom.</p>
+      <p class="hint">Drag the picture in the preview to move it. Scroll over it to zoom.</p>
       <label for="zoom">Zoom</label><input type="range" id="zoom" min="0.4" max="4" step="0.01">
       <div class="row">
         <div><label for="x">Left / right</label><input type="range" id="x" min="-1" max="1" step="0.005"></div>
@@ -92,12 +99,12 @@ input[type=color]{width:100%;height:40px;border:1px solid #aaa29e;border-radius:
   </section>
 
   <section>
-    <h2>Words under the icon</h2>
+    <h2 id="wordsTitle">Words under the icon</h2>
     <label for="name" style="margin-top:0">Saint's name</label>
     <textarea id="name" rows="2" placeholder="St. Tikhon of Moscow"></textarea>
     <label for="saying">Saying</label>
     <textarea id="saying" rows="4" placeholder="Optional. A quote, prayer or verse"></textarea>
-    <p class="hint">Press Return to choose where a line breaks. Long text shrinks to fit.</p>
+    <p class="hint" id="wordsHint">Press Return to choose where a line breaks. Long text shrinks to fit.</p>
     <div class="row">
       <div><label for="nameSize">Name size</label><input type="range" id="nameSize" min="0.05" max="0.24" step="0.002"></div>
       <div><label for="saySize">Saying size</label><input type="range" id="saySize" min="0.04" max="0.16" step="0.002"></div>
@@ -112,6 +119,18 @@ input[type=color]{width:100%;height:40px;border:1px solid #aaa29e;border-radius:
     </div>
   </section>
 
+  <section id="backTools" hidden>
+    <h2>Back of the card</h2>
+    <label for="prayerTitle" style="margin-top:0">Prayer title</label>
+    <input type="text" id="prayerTitle" placeholder="Optional. The Jesus Prayer">
+    <label for="prayer">Prayer</label>
+    <textarea id="prayer" rows="8" placeholder="Type or paste the prayer"></textarea>
+    <p class="hint" id="prayerNote" role="status"></p>
+    <label for="prayerSize">Prayer size</label><input type="range" id="prayerSize" min="0.035" max="0.13" step="0.001">
+    <label class="check"><input type="checkbox" id="backCross">Cross at the top</label>
+    <label class="check"><input type="checkbox" id="backBorder">Border</label>
+  </section>
+
   <section>
     <h2>Style</h2>
     <div class="themes" id="themes"></div>
@@ -119,29 +138,35 @@ input[type=color]{width:100%;height:40px;border:1px solid #aaa29e;border-radius:
       <div><label for="textColor">Text color</label><input type="color" id="textColor"></div>
       <div><label for="curve">Edge under icon</label><select id="curve"><option value="sweep">Sweep</option><option value="arch">Bowl</option><option value="straight">Straight</option></select></div>
     </div>
-    <label for="panel">Space for words</label><input type="range" id="panel" min="0.15" max="0.6" step="0.005">
-    <label for="size">Bookmark size (whole set)</label>
-    <select id="size"><option value="2x6">2 × 6 in</option><option value="2x7">2 × 7 in</option><option value="1.5x6">1.5 × 6 in</option><option value="2.5x7">2.5 × 7 in</option></select>
+    <label for="panel" id="panelLabel">Space for words</label><input type="range" id="panel" min="0.15" max="0.6" step="0.005">
+    <div id="sizeBox"><label for="size">Bookmark size (all bookmarks)</label>
+    <select id="size"><option value="2x6">2 × 6 in</option><option value="2x7">2 × 7 in</option><option value="1.5x6">1.5 × 6 in</option><option value="2.5x7">2.5 × 7 in</option></select></div>
+    <div id="cardSizeBox" hidden><label for="cardSize">Card size (all prayer cards)</label>
+    <select id="cardSize"><option value="2.5x3.5">Wallet, 2.5 × 3.5 in</option><option value="2.125x3.375">Credit card, 2⅛ × 3⅜ in</option><option value="2.5x4.25">Tall holy card, 2.5 × 4¼ in</option></select></div>
+    <div id="stickerBox" hidden class="row">
+      <div><label for="stickerShape">Sticker shape</label><select id="stickerShape"><option value="round">Round</option><option value="square">Square</option></select></div>
+      <div><label for="stickerSize">Size (all stickers)</label><select id="stickerSize"><option value="1.5x1.5">1.5 in</option><option value="2x2">2 in</option><option value="2.5x2.5">2.5 in</option><option value="3x3">3 in</option></select></div>
+    </div>
   </section>
 
   <section>
     <h2>Download</h2>
     <button class="primary wide" id="png">Download this bookmark (PNG)</button>
     <div class="row" style="margin-top:8px">
-      <div><label for="what">Print sheet</label><select id="what"><option value="set">Whole set</option><option value="one">This one, full page</option></select></div>
+      <div><label for="what">Print sheet</label><select id="what"><option value="set" id="whatSet">All bookmarks</option><option value="one">This one, full page</option></select></div>
       <div><label for="paper">Paper</label><select id="paper"><option value="letter">US Letter</option><option value="a4">A4</option></select></div>
     </div>
-    <label for="copies">Copies of each in the set</label><input type="number" id="copies" min="1" max="100" value="1">
+    <label for="copies">Copies of each</label><input type="number" id="copies" min="1" max="100" value="1">
     <button class="wide" id="pdf" style="margin-top:12px">Download print sheet (PDF)</button>
-    <p class="hint">Print at 100% or “Actual size”. Cut along the corner marks.</p>
+    <p class="hint" id="printHint"></p>
   </section>
 </div>
 
 <div class="main">
-  <div class="stage" id="stage"><canvas id="view" role="img" aria-label="Bookmark preview"></canvas></div>
+  <div class="stage" id="stage"><canvas id="view" role="img" aria-label="Bookmark preview"></canvas><canvas id="back" role="img" aria-label="Back of the card preview" hidden></canvas></div>
   <div class="tray">
     <div class="bar"><h2 id="setTitle">Your set</h2>
-      <button id="del">Delete</button><button id="dup">Duplicate</button><button id="new">New bookmark</button></div>
+      <button id="del">Delete</button><button id="dup">Duplicate</button><button id="new">New bookmark</button><button id="newCard">New prayer card</button><button id="newSticker">New sticker</button></div>
     <div class="set" id="set"></div>
   </div>
 </div>
@@ -163,7 +188,13 @@ const THEMES={
 const FONTS=['Luminari','Apple Chancery','Papyrus','Cochin','Hoefler Text','Baskerville','Palatino','Georgia','Kefa',
   'Ethiopia Jiret','Ethiopic WashRa Bold','Ethiopic WashRa SemiBold','Ethiopic Wookianos','Ethiopic Fantuwua','Ethiopic Yigezu Bisrat Goffer','Ethiopic Hiwua','Times New Roman'];
 const DEFAULTS={name:'',saying:'',theme:'marble',textColor:THEMES.marble.text,font:'Luminari',sayFont:'Cochin',nameSize:.13,saySize:.082,
-  align:'center',curve:'sweep',panel:.33,blob:null,zoom:1,x:0,y:0,cut:false,tol:28,clear:false,halo:true,haloSize:.42,haloY:.62,haloX:.5};
+  align:'center',curve:'sweep',panel:.33,blob:null,zoom:1,x:0,y:0,cut:false,tol:28,clear:false,halo:true,haloSize:.42,haloY:.62,haloX:.5,
+  kind:'bookmark',prayerTitle:'',prayer:'',prayerSize:.068,backCross:true,backBorder:true,stickerShape:'round'};
+/* Proportions that differ between the two shapes */
+const SHAPE={bookmark:{panel:.33,nameSize:.13,saySize:.082,haloSize:.42,haloY:.62},card:{panel:.25,nameSize:.1,saySize:.062,haloSize:.36,haloY:.48},
+  sticker:{panel:.26,nameSize:.085,saySize:.065,haloSize:.36,haloY:.45}};
+const KIND={bookmark:{one:'Bookmark',all:'All bookmarks',file:'bookmark-set'},card:{one:'Prayer card',all:'All prayer cards',file:'prayer-cards'},sticker:{one:'Sticker',all:'All stickers',file:'stickers'}};
+const isRound=it=>it.kind==='sticker'&&it.stickerShape==='round';
 
 /* ---------- Storage (stays in this browser) ---------- */
 let db=null;
@@ -175,8 +206,8 @@ const openDB=()=>new Promise(res=>{try{
 const dbAll=(s,keys)=>new Promise(res=>{if(!db)return res([]);const r=db.transaction(s).objectStore(s)[keys?'getAllKeys':'getAll']();r.onsuccess=()=>res(r.result);r.onerror=()=>res([])});
 function dbWrite(store,fn){ if(!db)return; try{const t=db.transaction(store,'readwrite');fn(t.objectStore(store));t.onabort=()=>toast('Could not save. This browser may be out of storage.')}catch(e){toast('Could not save: '+e.message)} }
 
-let items=[],cur=null,size='2x6',fonts=[],dirty=new Set(),saveT;
-const dims=()=>size.split('x').map(Number);
+let items=[],cur=null,size='2x6',cardSize='2.5x3.5',stickerSize='2x2',fonts=[],dirty=new Set(),saveT;
+const dims=it=>(it.kind==='card'?cardSize:it.kind==='sticker'?stickerSize:size).split('x').map(Number);
 function save(it){dirty.add(it);clearTimeout(saveT);saveT=setTimeout(flush,250)}
 function flush(){for(const it of dirty)if(items.includes(it))dbWrite('items',s=>s.put(it));dirty.clear()}
 addEventListener('visibilitychange',()=>document.hidden&&flush());
@@ -247,6 +278,7 @@ function cutout(p,tol){
 const isCut=it=>it.cut||it.clear;
 
 /* ---------- Drawing ---------- */
+const ROUND_BLEED=.04, /* inches */ CORNER=.08; /* square sticker corner, as a share of its width */
 function place(it,p,W,A){
   const s=(isCut(it)?W*1.04/p.w:Math.max(W/p.w,A/p.h))*it.zoom,w=p.w*s,h=p.h*s;
   return{w,h,x:(W-w)/2+it.x*W,y:(isCut(it)?Math.max(A-h,A*.07):(A-h)/2)+it.y*W};
@@ -265,48 +297,102 @@ function wrap(g,text,max){
     out.push(line)}
   return out;
 }
-function drawText(g,it,W,H,e,ghost){
-  const empty=!it.name.trim()&&!it.saying.trim();
-  if(empty&&!ghost)return;
-  const name=empty?"Saint's name":it.name.trim(),say=empty?'and the saying you want':it.saying.trim();
-  const mx=W*.075,max=W-mx*2,top=e.low+W*.05,bottom=H-W*.09,room=bottom-top;
+/* Shrinks the blocks together until they fit the room, draws them, and returns the scale used. */
+function fitText(g,W,parts,o){
   const ff=f=>`"${f}","Kefa","Noto Serif Ethiopic",Georgia,serif`;
   let k=1,blocks,total;
-  for(;k>.15;k*=.96){
+  for(;k>.1;k*=.97){
     blocks=[];total=0;let widest=0;
-    for(const [txt,sz,f] of [[name,it.nameSize,it.font],[say,it.saySize,it.sayFont]]){
+    for(const [txt,sz,f] of parts){
       if(!txt)continue;const px=sz*W*k;g.font=`${px}px ${ff(f)}`;
-      const lines=wrap(g,txt,max);for(const l of lines)widest=Math.max(widest,g.measureText(l).width);
+      const lines=wrap(g,txt,o.max);for(const l of lines)widest=Math.max(widest,g.measureText(l).width);
       if(blocks.length)total+=px*.55;
       blocks.push({lines,px,lh:px*1.22,font:g.font});total+=lines.length*px*1.22;
     }
-    if(total<=room&&widest<=max+.5)break;
+    if(total<=o.room&&widest<=o.max+.5)break;
   }
-  g.fillStyle=it.textColor;g.globalAlpha=empty?.45:1;g.textAlign=it.align;g.textBaseline='alphabetic';
-  let y=top+Math.max(0,(room-total)/2);const x=it.align==='center'?W/2:mx;
+  g.fillStyle=o.color;g.globalAlpha=o.alpha;g.textAlign=o.align;g.textBaseline='alphabetic';
+  let y=o.top+Math.max(0,(o.room-total)/2);const x=o.align==='center'?W/2:(W-o.max)/2;
   blocks.forEach((b,i)=>{if(i)y+=b.px*.55;g.font=b.font;for(const l of b.lines){g.fillText(l,x,y+b.px*.92);y+=b.lh}});
-  g.globalAlpha=1;
+  g.globalAlpha=1;return k;
 }
-async function render(it,W,canvas,ghost){
-  const pic=await loadPic(it.blob).catch(()=>null);
-  const [iw,ih]=dims(),H=Math.round(W*ih/iw),c=canvas||document.createElement('canvas');
-  c.width=W;c.height=H;const g=c.getContext('2d'),t=THEMES[it.theme],e=edges(it,W,H);
-  g.imageSmoothingQuality='high';
-  const cover=(tx)=>{const s=Math.max(W/tx.width,H/tx.height);g.drawImage(tx,0,0,tx.width*s,tx.height*s)};
-  cover(bgTex(it.theme));
+function drawText(g,it,W,H,e,ghost){
+  const empty=!it.name.trim()&&!it.saying.trim();
+  if(empty&&!ghost)return;
+  const card=it.kind!=='bookmark',top=e.low+W*(card?.03:.05),bottom=H-W*(card?.05:.09);
+  fitText(g,W,[[empty?"Saint's name":it.name.trim(),it.nameSize,it.font],[empty?(card?'':'and the saying you want'):it.saying.trim(),it.saySize,it.sayFont]],
+    {max:W*.85,top,room:bottom-top,align:it.align,color:it.textColor,alpha:empty?.45:1});
+}
+/* Back of a prayer card. bleed (inches) runs the background past the cut line. */
+function renderBack(it,W,ghost,bleed=0){
+  const [iw,ih]=dims(it),H=Math.round(W*ih/iw),b=Math.round(W*bleed/iw),c=document.createElement('canvas');
+  c.width=W+b*2;c.height=H+b*2;const g=c.getContext('2d'),pt=panelTex(it.theme),s=Math.max(c.width/pt.width,c.height/pt.height);
+  g.imageSmoothingQuality='high';g.drawImage(pt,0,0,pt.width*s,pt.height*s);g.translate(b,b);
+  g.strokeStyle=g.fillStyle=it.textColor;
+  if(it.backBorder){g.globalAlpha=.65;for(const [m,w] of [[.05,.007],[.066,.003]]){g.lineWidth=W*w;g.strokeRect(W*m,W*m,W-W*m*2,H-W*m*2)}g.globalAlpha=1}
+  let top=W*.11;
+  if(it.backCross){const h=W*.13,t=W*.018,x=W/2,y=W*.11;g.fillRect(x-t/2,y,t,h);g.fillRect(x-h*.33,y+h*.29,h*.66,t);top=y+h+W*.04}
+  const title=it.prayerTitle.trim(),prayer=it.prayer.trim(),empty=!title&&!prayer;
+  let pt72=null;
+  if(!empty||ghost){const k=fitText(g,W,[[title,it.prayerSize*1.35,it.font],[empty?'The prayer goes here':prayer,it.prayerSize,it.sayFont]],
+    {max:W*.78,top,room:H-W*.11-top,align:it.align,color:it.textColor,alpha:empty?.45:1});
+    if(!empty)pt72=it.prayerSize*k*iw*72}
+  c.points=pt72;return c;
+}
+/* Halo and icon, inside a frame W wide and A tall */
+function drawScene(g,it,pic,W,A,ghost){
   if((!pic&&ghost)||(pic&&isCut(it)&&it.halo)){
     const r=it.haloSize*W,cx=it.haloX*W,cy=it.haloY*W;
     g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.drawImage(goldTex(),0,0,600,600,cx-r,cy-r,r*2,r*2);g.restore();
     g.beginPath();g.arc(cx,cy,r,0,7);g.lineWidth=W*.011;g.strokeStyle='#f6dc7c';g.stroke();
     g.beginPath();g.arc(cx,cy,r+W*.006,0,7);g.lineWidth=W*.003;g.strokeStyle='#a97a24';g.stroke();
   }
-  if(pic){const p=it.cut?cutout(pic,it.tol):pic,q=place(it,p,W,e.low);g.drawImage(p.im,q.x,q.y,q.w,q.h)}
-  else if(ghost){g.fillStyle='#4a3412';g.textAlign='center';g.font=`${W*.07}px system-ui,sans-serif`;g.fillText('Drop an icon',W/2,W*.61);g.fillText('image here',W/2,W*.70)}
+  if(pic){const p=it.cut?cutout(pic,it.tol):pic,q=place(it,p,W,A);g.drawImage(p.im,q.x,q.y,q.w,q.h)}
+  else if(ghost){g.fillStyle='#4a3412';g.textAlign='center';g.font=`${W*.07}px system-ui,sans-serif`;g.fillText('Drop an icon',W/2,W*(it.haloY-.01));g.fillText('image here',W/2,W*(it.haloY+.08))}
+}
+/* Text along a circle, centred at the top or bottom. Shrinks to fit the arc. */
+function arcText(g,text,font,px,R,ring,top,maxAngle){
+  text=text.trim().replace(/\s+/g,' ');if(!text)return;
+  px=Math.min(px,ring*.74);let rb,w;
+  for(;;){g.font=`${px}px "${font}","Kefa","Noto Serif Ethiopic",Georgia,serif`;rb=R+(top?-1:1)*px*.32;w=g.measureText(text).width;if(w/rb<=maxAngle||px<2)break;px*=.97}
+  const seg=self.Intl&&Intl.Segmenter?[...new Intl.Segmenter().segment(text)].map(x=>x.segment):[...text];
+  g.textAlign='center';g.textBaseline='alphabetic';let done='';
+  for(const ch of seg){const x0=g.measureText(done).width;done+=ch;const x1=g.measureText(done).width,th=((x0+x1)/2-w/2)/rb;
+    g.save();g.rotate(top?th:-th);g.fillText(ch,0,top?-rb:rb);g.restore()}
+}
+async function renderRound(it,W,ghost,bleed){
+  const pic=await loadPic(it.blob).catch(()=>null),t=THEMES[it.theme],b=bleed,c=document.createElement('canvas');
+  c.width=c.height=W+b*2;const g=c.getContext('2d'),pt=panelTex(it.theme),ring=it.panel*W/2,inner=W-ring*2;
+  g.imageSmoothingQuality='high';g.translate(b,b);
+  g.save();if(!b){g.beginPath();g.arc(W/2,W/2,W/2,0,7);g.clip()}
+  const s=(W+b*2)/pt.width;g.drawImage(pt,-b,-b,pt.width*s,pt.height*s);g.restore();
+  g.save();g.beginPath();g.arc(W/2,W/2,inner/2,0,7);g.clip();g.translate(ring,ring);
+  const bg=bgTex(it.theme),k=inner/bg.width;g.drawImage(bg,0,0,bg.width*k,bg.height*k);drawScene(g,it,pic,inner,inner,ghost);g.restore();
+  g.beginPath();g.arc(W/2,W/2,inner/2,0,7);g.strokeStyle=t.edge;g.lineWidth=W*.012;g.stroke();
+  g.beginPath();g.arc(W/2,W/2,inner/2+W*.011,0,7);g.strokeStyle=it.textColor;g.lineWidth=W*.003;g.stroke();
+  const empty=!it.name.trim()&&!it.saying.trim(),R=W/2-ring*.48;
+  g.translate(W/2,W/2);g.fillStyle=it.textColor;g.globalAlpha=empty?.45:1;
+  if(!empty||ghost){const both=it.name.trim()&&it.saying.trim(),m=both?2.65:4.2;
+    arcText(g,empty?"Saint's name":it.name,it.font,it.nameSize*W,R,ring,false,m);arcText(g,it.saying,it.sayFont,it.saySize*W,R,ring,true,m);
+    if(both)for(const x of [-R,R]){const d=Math.min(ring*.13,W*.014);g.beginPath();g.moveTo(x-d,0);g.lineTo(x,-d);g.lineTo(x+d,0);g.lineTo(x,d);g.fill()}}
+  return c;
+}
+/* forSheet leaves artwork in the corners so a slightly loose cut still looks clean. */
+async function render(it,W,canvas,ghost,forSheet){
+  if(isRound(it))return renderRound(it,W,ghost,forSheet?Math.round(W*ROUND_BLEED/dims(it)[0]):0);
+  const pic=await loadPic(it.blob).catch(()=>null);
+  const [iw,ih]=dims(it),H=Math.round(W*ih/iw),c=canvas||document.createElement('canvas');
+  c.width=W;c.height=H;const g=c.getContext('2d'),t=THEMES[it.theme],e=edges(it,W,H);
+  g.imageSmoothingQuality='high';
+  const cover=(tx)=>{const s=Math.max(W/tx.width,H/tx.height);g.drawImage(tx,0,0,tx.width*s,tx.height*s)};
+  cover(bgTex(it.theme));
+  drawScene(g,it,pic,W,e.low,ghost);
   /* lower panel */
   g.save();g.beginPath();edgePath(g,it,W,e);g.lineTo(W+9,H+9);g.lineTo(-9,H+9);g.closePath();g.clip();
   const pt=panelTex(it.theme),ph=H-e.S+e.d,s=Math.max(W/pt.width,ph/pt.height);g.drawImage(pt,0,e.S-e.d,pt.width*s,pt.height*s);g.restore();
   g.save();g.beginPath();edgePath(g,it,W,e);g.strokeStyle=t.edge;g.lineWidth=W*.011;g.shadowColor=t.edge;g.shadowBlur=W*.025;g.stroke();g.restore();
   drawText(g,it,W,H,e,ghost);
+  if(it.kind==='sticker'&&!forSheet){g.globalCompositeOperation='destination-in';g.beginPath();g.roundRect(0,0,W,H,W*CORNER);g.fill();g.globalCompositeOperation='source-over'}
   return c;
 }
 
@@ -316,13 +402,15 @@ async function paint(){
   if(busy){again=true;return}
   busy=true;
   try{do{again=false;const it=cur,off=await render(it,700,null,true);
-    if(it===cur){const v=$('view');v.width=off.width;v.height=off.height;v.getContext('2d').drawImage(off,0,0)}
+    if(it===cur){const v=$('view');v.width=off.width;v.height=off.height;v.getContext('2d').drawImage(off,0,0);
+      if(it.kind==='card'){const o=renderBack(it,700,true),k=$('back');k.width=o.width;k.height=o.height;k.getContext('2d').drawImage(o,0,0);
+        const small=o.points&&o.points<6.5,m=small?`This prayer prints very small (${o.points.toFixed(1)} pt). Shorten it, or choose a larger card.`:'Long prayers shrink to fit.';if($('prayerNote').textContent!==m)$('prayerNote').textContent=m}}
     await new Promise(requestAnimationFrame)}while(again)}
   finally{busy=false}
   clearTimeout(paint.t);paint.t=setTimeout(()=>thumb(cur),200);
 }
-async function thumb(it){const b=document.querySelector(`[data-id="${it.id}"]`);if(!b)return;const c=await render(it,120,null,true);b.replaceChildren(c);b.setAttribute('aria-label',it.name.trim()||'Untitled bookmark')}
-const LIVE=['zoom','x','y','tol','haloSize','haloY','haloX','nameSize','saySize','panel'],TEXT=['name','saying','textColor','font','sayFont','align','curve'],CHECK=['cut','halo'];
+async function thumb(it){const b=document.querySelector(`[data-id="${it.id}"]`);if(!b)return;const c=await render(it,120,null,true);b.replaceChildren(c);b.setAttribute('aria-label',(it.name.trim()||'Untitled')+', '+KIND[it.kind].one.toLowerCase())}
+const LIVE=['zoom','x','y','tol','haloSize','haloY','haloX','nameSize','saySize','panel','prayerSize'],TEXT=['stickerShape','name','saying','prayerTitle','prayer','textColor','font','sayFont','align','curve'],CHECK=['cut','halo','backCross','backBorder'];
 function sync(){
   for(const k of [...LIVE,...TEXT])if($(k)!==document.activeElement||$(k).value!==String(cur[k]))$(k).value=cur[k];
   for(const k of CHECK)$(k).checked=cur[k];
@@ -330,24 +418,44 @@ function sync(){
   $('pickText').textContent=cur.blob?'Change icon image':'Choose icon image';
   document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===cur.theme));
   document.querySelectorAll('#set button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===cur.id));
+  const card=cur.kind==='card',sticker=cur.kind==='sticker',round=isRound(cur);
+  $('kind').value=cur.kind;$('backTools').hidden=$('back').hidden=$('cardSizeBox').hidden=!card;$('sizeBox').hidden=cur.kind!=='bookmark';$('stickerBox').hidden=!sticker;st.classList.toggle('sticker',sticker);
+  $('align').parentElement.hidden=$('curve').parentElement.hidden=round;$('wordsHint').textContent=round?'The name runs along the bottom and the saying along the top. Long text shrinks to fit.':'Press Return to choose where a line breaks. Long text shrinks to fit.';$('panelLabel').textContent=round?'Ring width':'Space for words';st.classList.toggle('two',card);
+  $('wordsTitle').textContent=card?'Front, under the icon':round?'Words around the icon':'Words under the icon';
+  $('view').setAttribute('aria-label',card?'Front of the card preview':KIND[cur.kind].one+' preview');
+  $('whatSet').textContent=KIND[cur.kind].all;
+  $('png').textContent=card?'Download front and back (2 PNGs)':`Download this ${KIND[cur.kind].one.toLowerCase()} (PNG)`;
+  hint();
   $('setTitle').textContent=`Your set (${items.length})`;
 }
 function clamp(){
   const p=cur.blob&&pics.get(cur.blob);if(!p)return;
   cur.zoom=Math.min(4,Math.max(isCut(cur)?.4:1,cur.zoom));
   if(isCut(cur)){cur.x=Math.min(1,Math.max(-1,cur.x));cur.y=Math.min(1,Math.max(-1,cur.y));return}
-  const [w,h]=dims(),A=edges(cur,1,h/w).low,q=place({...cur,x:0,y:0},p,1,A),mx=Math.max(0,(q.w-1)/2),my=Math.max(0,(q.h-A)/2);
+  const [w,h]=dims(cur),A=isRound(cur)?1:edges(cur,1,h/w).low,q=place({...cur,x:0,y:0},p,1,A),mx=Math.max(0,(q.w-1)/2),my=Math.max(0,(q.h-A)/2);
   cur.x=Math.min(mx,Math.max(-mx,cur.x));cur.y=Math.min(my,Math.max(-my,cur.y));
 }
+function hint(){
+  let t='Print at 100% or “Actual size”. Cut along the corner marks.';
+  if(cur.kind==='card'){const S=sheet($('paper').value,cur);t=`Print on both sides at “Actual size”, and choose “Flip on ${S.pw>S.ph?'short':'long'} edge”. Try one sheet on plain paper first. Cut along the corner marks on the front.`}
+  if(cur.kind==='sticker')t=`${sheet($('paper').value,cur).slots.length} stickers fit on a page. Print on full-sheet sticker paper at “Actual size”, then cut along the thin outline.`;
+  if($('printHint').textContent!==t)$('printHint').textContent=t;
+}
+/* Full pictures start at the top so a tall icon keeps its head; clamp() trims the offset. */
+function recenter(it){it.zoom=1;it.x=0;it.y=isCut(it)?0:9}
 function changed(){clamp();sync();paint();save(cur)}
 for(const k of LIVE)$(k).addEventListener('input',()=>{cur[k]=+$(k).value;changed()});
 for(const k of TEXT)$(k).addEventListener('input',()=>{cur[k]=$(k).value;changed()});
-for(const k of CHECK)$(k).addEventListener('change',()=>{cur[k]=$(k).checked;if(k==='cut')cur.zoom=1,cur.x=cur.y=0;changed()});
+for(const k of CHECK)$(k).addEventListener('change',()=>{cur[k]=$(k).checked;if(k==='cut')recenter(cur);changed()});
+
+$('kind').addEventListener('change',()=>{cur.kind=$('kind').value;Object.assign(cur,SHAPE[cur.kind]);recenter(cur);changed()});
+$('paper').addEventListener('change',hint);
+$('back').addEventListener('click',()=>$('prayer').focus());
 
 async function setImage(f){
   if(!f)return;const it=cur;
-  try{const p=await loadPic(f);it.blob=f;it.clear=hasClear(p);it.cut=false;it.zoom=1;it.x=it.y=0;
-    if(it===cur)changed();else save(it)}
+  try{const p=await loadPic(f);it.blob=f;it.clear=hasClear(p);it.cut=false;recenter(it);
+    if(it===cur)changed();else{it.y=0;save(it)}}
   catch(e){toast(e.message)}
 }
 $('pick').addEventListener('change',e=>{setImage(e.target.files[0]);e.target.value=''});
@@ -361,7 +469,7 @@ const v=$('view');let drag=null;
 /* object-fit can letterbox the canvas, so derive its true on-screen width */
 const shownW=()=>{const r=v.getBoundingClientRect();return Math.min(r.width,r.height*v.width/v.height)};
 v.addEventListener('pointerdown',e=>{if(!cur.blob)return;drag={x:e.clientX,y:e.clientY,ox:cur.x,oy:cur.y};v.setPointerCapture(e.pointerId)});
-v.addEventListener('pointermove',e=>{if(!drag)return;const w=shownW();cur.x=drag.ox+(e.clientX-drag.x)/w;cur.y=drag.oy+(e.clientY-drag.y)/w;changed()});
+v.addEventListener('pointermove',e=>{if(!drag)return;const w=shownW()*(isRound(cur)?1-cur.panel:1);cur.x=drag.ox+(e.clientX-drag.x)/w;cur.y=drag.oy+(e.clientY-drag.y)/w;changed()});
 for(const t of ['pointerup','pointercancel'])v.addEventListener(t,()=>drag=null);
 v.addEventListener('click',()=>{if(!cur.blob)$('pick').click()});
 v.addEventListener('wheel',e=>{if(!cur.blob)return;e.preventDefault();cur.zoom*=Math.exp(-e.deltaY*.0007);changed()},{passive:false});
@@ -373,20 +481,25 @@ function buildThemes(){for(const [k,t] of Object.entries(THEMES)){
   b.onclick=()=>{cur.theme=k;cur.textColor=t.text;changed()};$('themes').append(b)}}
 
 /* ---------- Set ---------- */
-function make(from){const it={...DEFAULTS,...from,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now()};if(!fonts.includes(it.font))it.font=fonts[0];if(!fonts.includes(it.sayFont))it.sayFont=fonts[0];return it}
+function make(from){const it={...DEFAULTS,...SHAPE[from?.kind||'bookmark'],...from,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now()};if(!fonts.includes(it.font))it.font=fonts[0];if(!fonts.includes(it.sayFont))it.sayFont=fonts[0];return it}
 async function drawSet(){
   $('set').replaceChildren(...items.map(it=>{const b=document.createElement('button');b.dataset.id=it.id;b.onclick=()=>choose(it);return b}));
   sync();for(const it of [...items])await thumb(it);
 }
 async function choose(it){cur=it;await loadPic(it.blob).catch(()=>{});if(cur!==it)return;sync();paint();const b=document.querySelector(`[data-id="${it.id}"]`),r=$('set');if(b)r.scrollLeft=b.offsetLeft-r.offsetLeft-r.clientWidth/2+b.offsetWidth/2}
 function add(it,i=items.length){items.splice(i,0,it);cur=it;save(it);drawSet();choose(it)}
-$('new').onclick=()=>{const s={};for(const k of ['theme','textColor','font','sayFont','nameSize','saySize','align','curve','panel'])s[k]=cur[k];add(make(s));$('name').focus()};
+function addNew(kind){const s={kind};for(const k of ['theme','textColor','font','sayFont','align','curve','prayerSize','backCross','backBorder',...(cur.kind===kind?['nameSize','saySize','panel','stickerShape']:[])])s[k]=cur[k];add(make(s));$('name').focus()}
+$('new').onclick=()=>addNew('bookmark');
+$('newCard').onclick=()=>addNew('card');
+$('newSticker').onclick=()=>addNew('sticker');
 $('dup').onclick=()=>{const c=make(cur),i=items.indexOf(cur)+1;/* keep order after reload */const nx=items[i];c.at=nx?(cur.at+nx.at)/2:Date.now();add(c,i)};
 $('del').onclick=()=>{const it=cur,i=items.indexOf(it);items.splice(i,1);dbWrite('items',s=>s.delete(it.id));
   let blank=null;if(!items.length){blank=make();items.push(blank);save(blank)}
   drawSet();choose(items[Math.min(i,items.length-1)]);
-  toast('Bookmark deleted.','Undo',()=>{const j=items.indexOf(blank);if(j>=0&&!blank.blob&&!blank.name&&!blank.saying){items.splice(j,1);dbWrite('items',s=>s.delete(blank.id))}add(it,Math.min(i,items.length))})};
+  toast(KIND[it.kind].one+' deleted.','Undo',()=>{const j=items.indexOf(blank);if(j>=0&&!blank.blob&&!blank.name&&!blank.saying&&!blank.prayer){items.splice(j,1);dbWrite('items',s=>s.delete(blank.id))}add(it,Math.min(i,items.length))})};
 $('size').onchange=()=>{size=$('size').value;dbWrite('meta',s=>s.put(size,'size'));clamp();paint();drawSet()};
+$('stickerSize').onchange=()=>{stickerSize=$('stickerSize').value;dbWrite('meta',s=>s.put(stickerSize,'stickerSize'));clamp();sync();paint();drawSet()};
+$('cardSize').onchange=()=>{cardSize=$('cardSize').value;dbWrite('meta',s=>s.put(cardSize,'cardSize'));clamp();paint();drawSet()};
 
 let toastT;
 function toast(msg,act,fn){const t=$('toast');t.replaceChildren(msg);if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,7000)}
@@ -406,7 +519,7 @@ const enc=new TextEncoder();
 function give(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const toBlob=(c,t,q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('Image was too large to export.')),t,q));
 const slug=s=>s.trim().replace(/[\s.]+/g,'-').replace(/[\\/:*?"<>|]/g,'').replace(/^-+|-+$/g,'').slice(0,60)||'bookmark';
-const filled=it=>it.blob||it.name.trim()||it.saying.trim();
+const filled=it=>it.blob||it.name.trim()||it.saying.trim()||(it.kind==='card'&&(it.prayer.trim()||it.prayerTitle.trim()));
 /* Records the print resolution so the PNG opens at its real size in inches. */
 async function withDPI(blob,dpi){
   const b=new Uint8Array(await blob.arrayBuffer()),ch=new Uint8Array(21),dv=new DataView(ch.buffer),ppm=Math.round(dpi/.0254);
@@ -414,33 +527,41 @@ async function withDPI(blob,dpi){
   let c=~0;for(let i=4;i<17;i++){c^=ch[i];for(let k=0;k<8;k++)c=c&1?(c>>>1)^0xEDB88320:c>>>1}dv.setUint32(17,~c>>>0);
   return new Blob([b.subarray(0,33),ch,b.subarray(33)],{type:'image/png'});
 }
-async function makePNG(it){const [w]=dims(),dpi=600;return withDPI(await toBlob(await render(it,Math.round(w*dpi)),'image/png'),dpi)}
-function sheet(paper){
-  const P=paper==='a4'?[8.268,11.693]:[8.5,11],[w,h]=dims(),m=.25,gap=.12;let best=null;
+async function makePNG(it,back){const [w]=dims(it),dpi=600,W=Math.round(w*dpi);return withDPI(await toBlob(back?renderBack(it,W):await render(it,W),'image/png'),dpi)}
+function sheet(paper,it){
+  const P=paper==='a4'?[8.268,11.693]:[8.5,11],[w,h]=dims(it),m=.25,gap=.12;let best=null;
   for(const [pw,ph] of [P,[P[1],P[0]]]){const nx=Math.floor((pw-2*m+gap)/(w+gap)+1e-6),ny=Math.floor((ph-2*m+gap)/(h+gap)+1e-6);if(!best||nx*ny>best.nx*best.ny)best={pw,ph,nx,ny}}
   const gx=(best.pw-(best.nx*w+(best.nx-1)*gap))/2,gy=(best.ph-(best.ny*h+(best.ny-1)*gap))/2;
   best.slots=[];for(let r=0;r<best.ny;r++)for(let c=0;c<best.nx;c++)best.slots.push([gx+c*(w+gap),gy+r*(h+gap)]);
   return best;
 }
+/* Cut line: a rounded square in PDF units; r = half the width makes a circle. */
+function outline(x,y,w,r){
+  const q=r*.4477,X=x+w,Y=y+w,p=(...n)=>n.map(v=>(v*72).toFixed(3)).join(' ');
+  return `q 0.4 w 0.55 G ${p(x+r,y)} m ${p(X-r,y)} l ${p(X-q,y,X,y+q,X,y+r)} c ${p(X,Y-r)} l ${p(X,Y-q,X-q,Y,X-r,Y)} c ${p(x+r,Y)} l ${p(x+q,Y,x,Y-q,x,Y-r)} c ${p(x,y+r)} l ${p(x,y+q,x+q,y,x+r,y)} c h S Q\n`;
+}
+/* Everything in list must be the same kind. Cards get a second page per sheet for the backs,
+   with columns mirrored so each back lands behind its own front. */
 async function makePDF(list,paper){
-  const S=sheet(paper),[w,h]=dims(),uniq=[...new Set(list)],parts=[],off=[];let len=0;
+  const S=sheet(paper,list[0]),[w,h]=dims(list[0]),card=list[0].kind==='card',bleed=.05,uniq=[...new Set(list)],parts=[],off=[];let len=0;
   const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
   const obj=(n,body)=>{off[n]=len;put(n+' 0 obj\n');body();put('\nendobj\n')};
-  const nPages=Math.ceil(list.length/S.slots.length),img0=3,pg0=img0+uniq.length,f=n=>(n*72).toFixed(3);
+  const sides=card?2:1,per=S.slots.length,nPages=Math.ceil(list.length/per)*sides,img0=3,pg0=img0+uniq.length*sides,f=n=>(n*72).toFixed(3);
   put('%PDF-1.4\n');
   obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
   obj(2,()=>put(`<</Type/Pages/Count ${nPages}/Kids[${Array.from({length:nPages},(_,i)=>pg0+i*2+' 0 R').join(' ')}]>>`));
-  for(let i=0;i<uniq.length;i++){
-    const c=await render(uniq[i],Math.round(w*450)),j=new Uint8Array(await(await toBlob(c,'image/jpeg',.94)).arrayBuffer());
+  for(let i=0;i<uniq.length*sides;i++){
+    const it=uniq[Math.floor(i/sides)],W=Math.round(w*450),c=i%sides?renderBack(it,W,false,bleed):await render(it,W,null,false,true),j=new Uint8Array(await(await toBlob(c,'image/jpeg',.94)).arrayBuffer());
     obj(img0+i,()=>{put(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>stream\n`);put(j);put('\nendstream')});
   }
   for(let p=0;p<nPages;p++){
-    const on=list.slice(p*S.slots.length,(p+1)*S.slots.length);let s='0.35 w 0.3 G\n';
-    on.forEach((it,i)=>{const [x,y0]=S.slots[i],y=S.ph-y0-h;
-      s+=`q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(y)} cm /I${uniq.indexOf(it)} Do Q\n`;
-      for(const [cx,sx] of [[x,-1],[x+w,1]])for(const [cy,sy] of [[y,-1],[y+h,1]])
-        s+=`${f(cx+sx*.02)} ${f(cy)} m ${f(cx+sx*.055)} ${f(cy)} l S ${f(cx)} ${f(cy+sy*.02)} m ${f(cx)} ${f(cy+sy*.12)} l S\n`});
-    const res=[...new Set(on)].map(it=>{const k=uniq.indexOf(it);return`/I${k} ${img0+k} 0 R`}).join(' ');
+    const back=p%sides,sh=Math.floor(p/sides),on=list.slice(sh*per,(sh+1)*per),used=new Set();let s='0.35 w 0.3 G\n';
+    on.forEach((it,i)=>{const b=back?bleed:isRound(it)?Math.round(w*450*ROUND_BLEED/w)/450:0,col=i%S.nx,[x,y0]=S.slots[back?i-col+S.nx-1-col:i],y=S.ph-y0-h,k=uniq.indexOf(it)*sides+back;used.add(k);
+      s+=`q ${f(w+b*2)} 0 0 ${f(h+b*2)} ${f(x-b)} ${f(y-b)} cm /I${k} Do Q\n`;
+      if(it.kind==='sticker')s+=outline(x,y,w,isRound(it)?w/2:w*CORNER);
+      else if(!back)for(const [cx,sx] of [[x,-1],[x+w,1]])for(const [cy,sy] of [[y,-1],[y+h,1]])
+        s+=`${f(cx+sx*.02)} ${f(cy)} m ${f(cx+sx*.055)} ${f(cy)} l S ${f(cx)} ${f(cy+sy*.02)} m ${f(cx)} ${f(cy+sy*.055)} l S\n`});
+    const res=[...used].map(k=>`/I${k} ${img0+k} 0 R`).join(' ');
     obj(pg0+p*2,()=>put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${f(S.pw)} ${f(S.ph)}]/Resources<</XObject<<${res}>>>>/Contents ${pg0+p*2+1} 0 R>>`));
     obj(pg0+p*2+1,()=>put(`<</Length ${s.length}>>stream\n${s}\nendstream`));
   }
@@ -450,13 +571,15 @@ async function makePDF(list,paper){
   return new Blob(parts,{type:'application/pdf'});
 }
 async function run(btn,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='Preparing…';await new Promise(r=>setTimeout(r,30));try{await fn()}catch(e){toast('Download failed: '+e.message)}btn.textContent=t;btn.disabled=false}
-$('png').onclick=()=>run($('png'),async()=>{if(!filled(cur))return toast('Add an icon or some words first.');give(await makePNG(cur),slug(cur.name)+'.png')});
+$('png').onclick=()=>run($('png'),async()=>{if(!filled(cur))return toast('Add an icon or some words first.');const it=cur,n=slug(it.name);
+  if(it.kind!=='card')return give(await makePNG(it),n+'.png');
+  give(await makePNG(it),n+'-front.png');await new Promise(r=>setTimeout(r,400));give(await makePNG(it,true),n+'-back.png')});
 $('pdf').onclick=()=>run($('pdf'),async()=>{
   const paper=$('paper').value,n=Math.min(100,Math.max(1,Math.floor(+$('copies').value)||1));let list;
-  if($('what').value==='one')list=filled(cur)?Array(sheet(paper).slots.length).fill(cur):[];
-  else list=items.filter(filled).flatMap(it=>Array(n).fill(it));
+  if($('what').value==='one')list=filled(cur)?Array(sheet(paper,cur).slots.length).fill(cur):[];
+  else list=items.filter(it=>it.kind===cur.kind&&filled(it)).flatMap(it=>Array(n).fill(it));
   if(!list.length)return toast('Add an icon or some words first.');
-  give(await makePDF(list,paper),($('what').value==='one'?slug(cur.name):'bookmark-set')+'-print.pdf')});
+  give(await makePDF(list,paper),($('what').value==='one'?slug(cur.name):KIND[cur.kind].file)+'-print.pdf')});
 $('what').onchange=()=>$('copies').disabled=$('what').value==='one';
 
 /* ---------- Start ---------- */
@@ -464,8 +587,8 @@ $('what').onchange=()=>$('copies').disabled=$('what').value==='one';
   db=await openDB();
   fonts=FONTS.filter(installed);if(!fonts.length)fonts=['Georgia'];
   const keys=await dbAll('meta',true),vals=await dbAll('meta');
-  for(let i=0;i<keys.length;i++){if(keys[i]==='size')size=vals[i];else if(keys[i].startsWith('font:'))await addFont(keys[i].slice(5),vals[i]).catch(()=>{})}
-  $('size').value=size;listFonts();buildThemes();
+  for(let i=0;i<keys.length;i++){if(keys[i]==='size')size=vals[i];else if(keys[i]==='cardSize')cardSize=vals[i];else if(keys[i]==='stickerSize')stickerSize=vals[i];else if(keys[i].startsWith('font:'))await addFont(keys[i].slice(5),vals[i]).catch(()=>{})}
+  $('size').value=size;$('cardSize').value=cardSize;$('stickerSize').value=stickerSize;listFonts();buildThemes();
   items=(await dbAll('items')).map(i=>({...DEFAULTS,...i})).sort((a,b)=>a.at-b.at);
   if(!items.length)items=[make()];
   cur=items[0];drawSet();choose(cur);
